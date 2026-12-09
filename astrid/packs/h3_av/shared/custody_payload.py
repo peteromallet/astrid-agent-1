@@ -349,5 +349,8 @@ def build_payload(state: Mapping[str, Any], compilation: Mapping[str, Any], *,
         _view = payload["resolved_job"]["saved_plan"].get("resolved_job_view")
         if isinstance(_view, dict) and "compilation_digest" in _view:
             _view["compilation_digest"] = _semantic2
+        _prep = payload["resolved_job"].get("preparation")
+        if isinstance(_prep, dict) and isinstance(_prep.get("compiled"), dict) and "compilation_digest" in _prep["compiled"]:
+            _prep["compiled"]["compilation_digest"] = _semantic2
     canonical_bytes(payload)
     return payload
