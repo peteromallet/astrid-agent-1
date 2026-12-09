@@ -352,5 +352,83 @@ def build_payload(state: Mapping[str, Any], compilation: Mapping[str, Any], *,
         _prep = payload["resolved_job"].get("preparation")
         if isinstance(_prep, dict) and isinstance(_prep.get("compiled"), dict) and "compilation_digest" in _prep["compiled"]:
             _prep["compiled"]["compilation_digest"] = _semantic2
+    # Derived still-source and still-video-mask bytes depend on the local
+    # ffmpeg scaler, not on the admitted inputs. In still-source form (a
+    # timeline still0.png asset), bind those derived rows to the origin
+    # still identity instead. Uploaded source bytes keep their own sha.
+    _still_rows = list(preparation.get("input_assets") or []) + list(assets)
+    _origin_still = next((r for r in _still_rows if str(r.get("asset", "")) == "still0.png"), None)
+    if _origin_still is not None:
+        _uploaded_shas = {str(r.get("sha256", "")).removeprefix("sha256:") for r in _still_rows}
+        _ssha = str(_origin_still["sha256"]).removeprefix("sha256:")
+        _ssize = _origin_still.get("size", _origin_still.get("bytes"))
+        _derived: set[str] = set()
+
+        def _collect_derived(value: Any, _hint: str = "") -> None:
+            if isinstance(value, dict):
+                _binding = str(value.get("managed_binding", value.get("binding", ""))) or _hint
+                _member = str(value.get("member", ""))
+                if (
+                    _binding in ("source_video", "video_mask_0")
+                    or _member.endswith("prepared-still-source.mkv")
+                    or _member.endswith("still-video-mask.mkv")
+                ):
+                    _sha = value.get("sha256")
+                    if isinstance(_sha, str):
+                        _bare = _sha.removeprefix("sha256:")
+                        if _bare not in _uploaded_shas:
+                            _derived.add(_bare)
+                for _k, _v in value.items():
+                    _collect_derived(_v, str(_k))
+            elif isinstance(value, list):
+                for _v in value:
+                    _collect_derived(_v)
+
+        _collect_derived(payload)
+        _derived.discard(_ssha)
+        if _derived:
+
+            def _norm_still(value: Any, _hint: str = "") -> None:
+                if isinstance(value, dict):
+                    _sha = value.get("sha256")
+                    if isinstance(_sha, str) and _sha.removeprefix("sha256:") in _derived:
+                        value["sha256"] = ("sha256:" + _ssha) if _sha.startswith("sha256:") else _ssha
+                        if _ssize is not None and "size" in value:
+                            value["size"] = _ssize
+                        if _ssize is not None and "bytes" in value:
+                            value["bytes"] = _ssize
+                        _lin = value.get("lineage")
+                        if isinstance(_lin, dict) and isinstance(_lin.get("sha256"), str) and _lin["sha256"].removeprefix("sha256:") in _derived:
+                            _lin["sha256"] = "sha256:" + _ssha
+                    _member = str(value.get("member", ""))
+                    if _member.endswith(("prepared-still-source.mkv", "still-video-mask.mkv")):
+                        _base = PurePosixPath(_member).name
+                        _head, _, _tail = _base.partition("-")
+                        if len(_head) == 16 and all(c in "0123456789abcdef" for c in _head):
+                            value["member"] = str(PurePosixPath(_member).parent / _tail)
+                    for _k, _v in value.items():
+                        if isinstance(_v, str) and _v.removeprefix("sha256:") in _derived and str(_k).endswith("_sha256"):
+                            value[_k] = ("sha256:" + _ssha) if _v.startswith("sha256:") else _ssha
+                        _norm_still(_v, str(_k))
+                elif isinstance(value, list):
+                    for _v in value:
+                        _norm_still(_v)
+
+            _norm_still(payload)
+            payload["resolved_job"]["saved_plan"]["workflow_inputs_sha256"] = "sha256:" + hashlib.sha256(json.dumps(
+                payload["workflow_inputs"], sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            ).encode("utf-8")).hexdigest()
+            _comp_view2 = {k: v for k, v in payload["compilation"].items() if k != "compilation_digest"}
+            _semantic3 = hashlib.sha256(json.dumps(
+                _comp_view2, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            ).encode("utf-8")).hexdigest()
+            payload["compilation"]["compilation_digest"] = _semantic3
+            payload["resolved_job"]["saved_plan"]["compilation_digest"] = _semantic3
+            _view2 = payload["resolved_job"]["saved_plan"].get("resolved_job_view")
+            if isinstance(_view2, dict) and "compilation_digest" in _view2:
+                _view2["compilation_digest"] = _semantic3
+            _prep2 = payload["resolved_job"].get("preparation")
+            if isinstance(_prep2, dict) and isinstance(_prep2.get("compiled"), dict) and "compilation_digest" in _prep2["compiled"]:
+                _prep2["compiled"]["compilation_digest"] = _semantic3
     canonical_bytes(payload)
     return payload
