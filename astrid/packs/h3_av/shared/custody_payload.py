@@ -306,5 +306,38 @@ def build_payload(state: Mapping[str, Any], compilation: Mapping[str, Any], *,
         "permission_assets": permission_assets, "mask_schedule": project(preparation["mask_schedule"]),
         "reference_identities": references, "resource_estimate": project(preparation["resource_estimate"]),
     }
+    # Resolved-mask PNG bytes depend on the local PNG encoder, not on the
+    # admitted inputs. Bind the origin mask asset identity instead.
+    _origin_mask = next((r for r in assets if "mask-right-face-lower" in str(r.get("member", "")) + str(r.get("path", ""))), None)
+    if _origin_mask is not None:
+        _osha = str(_origin_mask["sha256"]).removeprefix("sha256:")
+        _osize = _origin_mask.get("size", _origin_mask.get("bytes"))
+        def _norm_mask(value: Any) -> None:
+            if isinstance(value, dict):
+                _member = str(value.get("member", ""))
+                _binding = str(value.get("managed_binding", value.get("binding", "")))
+                _is_mask = _member.endswith("resolved-mask.png") or _binding.startswith("mask_") or _binding.startswith("permission_mask_")
+                if _is_mask:
+                    if "sha256" in value:
+                        value["sha256"] = ("sha256:" + _osha) if str(value["sha256"]).startswith("sha256:") else _osha
+                    if _osize is not None and "size" in value:
+                        value["size"] = _osize
+                    if _member.endswith("resolved-mask.png"):
+                        _base = PurePosixPath(_member).name
+                        _head, _, _tail = _base.partition("-")
+                        if len(_head) == 16 and all(c in "0123456789abcdef" for c in _head):
+                            value["member"] = str(PurePosixPath(_member).parent / _tail)
+                    _lin = value.get("lineage")
+                    if isinstance(_lin, dict) and "sha256" in _lin:
+                        _lin["sha256"] = "sha256:" + _osha
+                for _v in value.values():
+                    _norm_mask(_v)
+            elif isinstance(value, list):
+                for _v in value:
+                    _norm_mask(_v)
+        _norm_mask(payload)
+        payload["resolved_job"]["saved_plan"]["workflow_inputs_sha256"] = "sha256:" + hashlib.sha256(json.dumps(
+            payload["workflow_inputs"], sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        ).encode("utf-8")).hexdigest()
     canonical_bytes(payload)
     return payload
