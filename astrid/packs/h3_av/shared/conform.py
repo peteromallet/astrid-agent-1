@@ -319,7 +319,7 @@ def conform_source(source: Path, destination: Path, *, start: str, end: str, fit
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.h3-conform-', dir=destination.parent) as temporary:
         work = Path(temporary)
-        output = work / 'source.mkv'
+        output = work / 'source.avi'
         if fit == 'fill':
             scale = facts().fill_filter(width, height, square_default=square_default)
         else:
@@ -372,7 +372,7 @@ def conform_source(source: Path, destination: Path, *, start: str, end: str, fit
                     'source': {'path': str(source), 'sha256': source_hash, 'range_seconds': [start, end],
                                'sample_aspect_ratio': '1:1' if square_default else str(aspect),
                                'sample_aspect_assumed_square': square_default},
-                    'output': {'file': 'source.mkv', 'sha256': _digest(output), 'range_seconds': [0, float(duration)],
+                    'output': {'file': 'source.avi', 'sha256': _digest(output), 'range_seconds': [0, float(duration)],
                                'frames': int(frames), 'fps': 24, 'width': width, 'height': height, 'fit': fit},
                     'audio': {'sample_rate': 48000, 'codec': 'pcm_s16le'} if has_audio else None,
                     'timing': {'requested_duration_seconds': float(last - first),

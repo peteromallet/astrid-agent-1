@@ -273,7 +273,7 @@ def _conform_insert_source(source: Path, destination: Path, **options) -> dict[s
              f"trim=end_frame={frames},{scale},setsar=1")
     audio = (f"aresample=48000,atrim=start_sample={int(audio_first * 48000)}:"
              f"end_sample={int(audio_last * 48000)},asetpts=N/SR/TB")
-    candidate = destination / "exact-source.mkv"
+    candidate = destination / "exact-source.avi"
     try:
         subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-copyts", "-i", str(source),
             "-filter_complex", f"[0:v:0]{video}[v];[0:a:0]{audio}[a]", "-map", "[v]", "-map", "[a]",
@@ -291,7 +291,7 @@ def _conform_insert_source(source: Path, destination: Path, **options) -> dict[s
             raise PreparationError("conformed insert must contain every selected frame and PCM sample, without padding")
         measurement = options["validate"](candidate)
         manifest["decoded_av"] = measurement.to_dict() if hasattr(measurement, "to_dict") else dict(measurement)
-        candidate.replace(destination / "source.mkv")
+        candidate.replace(destination / "source.avi")
         manifest["output"]["sha256"] = digest
         manifest["audio"] = {"sample_rate": 48000, "codec": "pcm_s16le"}
         (destination / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -2122,7 +2122,7 @@ def prepare_request(
                     (Path(out_dir) / "conformed-source" / "manifest.json").write_text(
                         json.dumps(source_conform, indent=2) + "\n", encoding="utf-8")
                 asset_map = dict(asset_map)
-                asset_map[source_binding_asset] = str(Path(out_dir) / "conformed-source" / "source.mkv")
+                asset_map[source_binding_asset] = str(Path(out_dir) / "conformed-source" / "source.avi")
             else:
                 prepared_path = Path(asset_map.get(source_binding_asset, original_path))
                 source_conform = _validate_frozen_source(request, source, prepared_path, frozen_source, canvas=(width, height), intent_digest=original_request.digest)
