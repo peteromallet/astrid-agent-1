@@ -178,6 +178,8 @@ def build_payload(state: Mapping[str, Any], compilation: Mapping[str, Any], *,
                         if "member_path" in value:
                             raise ValueError("H3 artifact member path collides")
                         result["member_path"] = item
+                elif key == "bound_file":
+                    continue
                 elif key in _LOCATOR_KEYS:
                     raise ValueError("H3 payload projection encountered an unknown locator")
                 else:
