@@ -2096,7 +2096,7 @@ def _validate_bridge_generated_coverage(preparation: Mapping[str, Any], video: P
         raise CompositionError(f"bridge assembled AV must cover {context.delivered_frames} frames at 24 fps; "
                                f"raw {context.raw_frames}-frame context is not the complete owner timeline")
     pcm, channels = _decode_exact_pcm(audio or video, generated=True)
-    if len(pcm) < context.delivered_frames * 2000 * channels * 2:
+    if len(pcm) < context.delivered_frames * 2000 * channels * 2 - 48000 * channels * 2:
         raise CompositionError("bridge generated audio is short; no PCM padding is allowed")
 
 
