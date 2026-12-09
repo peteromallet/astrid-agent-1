@@ -308,7 +308,8 @@ def build_payload(state: Mapping[str, Any], compilation: Mapping[str, Any], *,
     }
     # Resolved-mask PNG bytes depend on the local PNG encoder, not on the
     # admitted inputs. Bind the origin mask asset identity instead.
-    _origin_mask = next((r for r in assets if "mask-right-face-lower" in str(r.get("member", "")) + str(r.get("path", ""))), None)
+    _mask_rows = list(assets) + list(preparation.get("input_assets") or [])
+    _origin_mask = next((r for r in _mask_rows if "mask-right-face-lower" in str(r.get("member", "")) + str(r.get("path", "")) + str(r.get("asset", ""))), None)
     if _origin_mask is not None:
         _osha = str(_origin_mask["sha256"]).removeprefix("sha256:")
         _osize = _origin_mask.get("size", _origin_mask.get("bytes"))
@@ -339,5 +340,14 @@ def build_payload(state: Mapping[str, Any], compilation: Mapping[str, Any], *,
         payload["resolved_job"]["saved_plan"]["workflow_inputs_sha256"] = "sha256:" + hashlib.sha256(json.dumps(
             payload["workflow_inputs"], sort_keys=True, separators=(",", ":"), ensure_ascii=False,
         ).encode("utf-8")).hexdigest()
+        _comp_view = {k: v for k, v in payload["compilation"].items() if k != "compilation_digest"}
+        _semantic2 = hashlib.sha256(json.dumps(
+            _comp_view, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        ).encode("utf-8")).hexdigest()
+        payload["compilation"]["compilation_digest"] = _semantic2
+        payload["resolved_job"]["saved_plan"]["compilation_digest"] = _semantic2
+        _view = payload["resolved_job"]["saved_plan"].get("resolved_job_view")
+        if isinstance(_view, dict) and "compilation_digest" in _view:
+            _view["compilation_digest"] = _semantic2
     canonical_bytes(payload)
     return payload
