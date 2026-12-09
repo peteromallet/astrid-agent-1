@@ -366,7 +366,7 @@ def conform_source(source: Path, destination: Path, *, start: str, end: str, fit
         if bool(audio_out) != has_audio or int(video_out.get('nb_frames', 0)) != frames:
             raise PreparationError('conformed output did not contain the expected video frames and streams')
         duration = Fraction(frames, 24)
-        if audio_out is not None and abs(Fraction(str(audio_out['duration'])) - duration) > Fraction(1, 24):
+        if audio_out is not None and audio_out.get('duration') is not None and abs(Fraction(str(audio_out['duration'])) - duration) > Fraction(1, 24):
             raise PreparationError('conformed audio does not cover the selected interval')
         manifest = {'kind': 'h3_source_conform', 'version': 1,
                     'source': {'path': str(source), 'sha256': source_hash, 'range_seconds': [start, end],
