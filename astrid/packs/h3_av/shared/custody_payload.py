@@ -308,8 +308,8 @@ def build_payload(state: Mapping[str, Any], compilation: Mapping[str, Any], *,
     }
     # Resolved-mask PNG bytes depend on the local PNG encoder, not on the
     # admitted inputs. Bind the origin mask asset identity instead.
-    _mask_rows = list(assets) + list(preparation.get("input_assets") or [])
-    _origin_mask = next((r for r in _mask_rows if "mask-right-face-lower" in str(r.get("member", "")) + str(r.get("path", "")) + str(r.get("asset", ""))), None)
+    _mask_rows = list(preparation.get("input_assets") or []) + list(assets)
+    _origin_mask = next((r for r in _mask_rows if str(r.get("asset", "")) == "mask.png" or "mask-right-face-lower" in str(r.get("member", "")) + str(r.get("path", "")) + str(r.get("asset", ""))), None)
     if _origin_mask is not None:
         _osha = str(_origin_mask["sha256"]).removeprefix("sha256:")
         _osize = _origin_mask.get("size", _origin_mask.get("bytes"))
