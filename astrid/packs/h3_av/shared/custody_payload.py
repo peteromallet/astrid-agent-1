@@ -313,10 +313,10 @@ def build_payload(state: Mapping[str, Any], compilation: Mapping[str, Any], *,
     if _origin_mask is not None:
         _osha = str(_origin_mask["sha256"]).removeprefix("sha256:")
         _osize = _origin_mask.get("size", _origin_mask.get("bytes"))
-        def _norm_mask(value: Any) -> None:
+        def _norm_mask(value: Any, _hint: str = "") -> None:
             if isinstance(value, dict):
                 _member = str(value.get("member", ""))
-                _binding = str(value.get("managed_binding", value.get("binding", "")))
+                _binding = str(value.get("managed_binding", value.get("binding", ""))) or _hint
                 _is_mask = _member.endswith("resolved-mask.png") or _binding.startswith("mask_") or _binding.startswith("permission_mask_")
                 if _is_mask:
                     if "sha256" in value:
@@ -331,8 +331,8 @@ def build_payload(state: Mapping[str, Any], compilation: Mapping[str, Any], *,
                     _lin = value.get("lineage")
                     if isinstance(_lin, dict) and "sha256" in _lin:
                         _lin["sha256"] = "sha256:" + _osha
-                for _v in value.values():
-                    _norm_mask(_v)
+                for _k, _v in value.items():
+                    _norm_mask(_v, str(_k))
             elif isinstance(value, list):
                 for _v in value:
                     _norm_mask(_v)
