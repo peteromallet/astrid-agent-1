@@ -319,7 +319,7 @@ def conform_source(source: Path, destination: Path, *, start: str, end: str, fit
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.h3-conform-', dir=destination.parent) as temporary:
         work = Path(temporary)
-        output = work / 'source.mp4'
+        output = work / 'source.mkv'
         if fit == 'fill':
             scale = facts().fill_filter(width, height, square_default=square_default)
         else:
@@ -345,8 +345,8 @@ def conform_source(source: Path, destination: Path, *, start: str, end: str, fit
         filters = f'[0:v:0]{video}[v]' + (f';[0:a:0]{audio}[a]' if has_audio else '')
         cmd = ['ffmpeg', '-v', 'error', '-nostdin', '-copyts', '-i', str(source), '-filter_complex', filters, '-map', '[v]']
         if has_audio:
-            cmd += ['-map', '[a]', '-c:a', 'aac', '-ar', '48000']
-        cmd += ['-c:v', 'libx264', '-crf', '0' if lossless_video else '12', '-pix_fmt', 'yuv420p', str(output)]
+            cmd += ['-map', '[a]', '-c:a', 'pcm_s16le', '-ar', '48000']
+        cmd += ['-fflags', '+bitexact', '-flags:v', '+bitexact', '-flags:a', '+bitexact', '-map_metadata', '-1', '-c:v', 'ffv1', '-level', '3', '-threads', '1', '-pix_fmt', 'yuv420p', str(output)]
         try:
             subprocess.run(cmd, check=True, capture_output=True, text=True)
         except (OSError, subprocess.CalledProcessError) as exc:
@@ -372,9 +372,9 @@ def conform_source(source: Path, destination: Path, *, start: str, end: str, fit
                     'source': {'path': str(source), 'sha256': source_hash, 'range_seconds': [start, end],
                                'sample_aspect_ratio': '1:1' if square_default else str(aspect),
                                'sample_aspect_assumed_square': square_default},
-                    'output': {'file': 'source.mp4', 'sha256': _digest(output), 'range_seconds': [0, float(duration)],
+                    'output': {'file': 'source.mkv', 'sha256': _digest(output), 'range_seconds': [0, float(duration)],
                                'frames': int(frames), 'fps': 24, 'width': width, 'height': height, 'fit': fit},
-                    'audio': {'sample_rate': 48000, 'codec': 'aac'} if has_audio else None,
+                    'audio': {'sample_rate': 48000, 'codec': 'pcm_s16le'} if has_audio else None,
                     'timing': {'requested_duration_seconds': float(last - first),
                                'prepared_duration_seconds': float(target_duration),
                                'rounding_delta_seconds': float(target_duration - (last - first)),

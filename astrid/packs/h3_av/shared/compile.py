@@ -556,7 +556,7 @@ def _prepare_source_grants(request: H3Request, assets: Mapping[str, Path], desti
                    "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
                    "-vf", f"scale={canvas_size[0]}:{canvas_size[1]}:flags=lanczos,format=gbrp",
                    "-frames:v", str(frame_load_cap), "-t", str(float(spec.duration)), "-fflags", "+bitexact",
-                   "-flags:v", "+bitexact", "-flags:a", "+bitexact", "-c:v", "ffv1", "-pix_fmt", "gbrp",
+                   "-flags:v", "+bitexact", "-flags:a", "+bitexact", "-c:v", "ffv1", "-level", "3", "-threads", "1", "-pix_fmt", "gbrp",
                    "-c:a", "pcm_s16le", str(source_path)]
         try:
             subprocess.run(command, check=True, capture_output=True)
